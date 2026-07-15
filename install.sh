@@ -2,44 +2,68 @@
 
 set -e
 
-REPO="https://raw.githubusercontent.com/<YOUR_GITHUB_USERNAME>/dotfiles/main"
+echo "🚀 Setting up server..."
 
-echo "🚀 Setting up Zsh..."
-
-echo "📦 Updating packages..."
+# Update package index
 sudo apt update
 
-echo "📦 Installing dependencies..."
-sudo apt install -y \
-    zsh \
-    git \
-    curl
+# Install packages only if missing
+PACKAGES=(zsh git curl)
 
-echo "✨ Installing Oh My Zsh..."
-if [ ! -d "$HOME/.oh-my-zsh" ]; then
+for pkg in "${PACKAGES[@]}"; do
+    if dpkg -s "$pkg" >/dev/null 2>&1; then
+        echo "✔ $pkg already installed"
+    else
+        echo "📦 Installing $pkg..."
+        sudo apt install -y "$pkg"
+
+        if dpkg -s "$pkg" >/dev/null 2>&1; then
+            echo "✔ $pkg installed successfully"
+        else
+            echo "❌ Failed to install $pkg"
+            exit 1
+        fi
+    fi
+done
+
+# Install Oh My Zsh
+if [ -d "$HOME/.oh-my-zsh" ]; then
+    echo "✔ Oh My Zsh already installed"
+else
+    echo "✨ Installing Oh My Zsh..."
     RUNZSH=no CHSH=yes KEEP_ZSHRC=yes \
     sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)"
-fi
 
-echo "🔌 Installing plugins..."
+    [ -d "$HOME/.oh-my-zsh" ] || {
+        echo "❌ Oh My Zsh installation failed"
+        exit 1
+    }
+fi
 
 ZSH_CUSTOM="${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}"
 
-if [ ! -d "$ZSH_CUSTOM/plugins/zsh-autosuggestions" ]; then
+# Install zsh-autosuggestions
+if [ -d "$ZSH_CUSTOM/plugins/zsh-autosuggestions" ]; then
+    echo "✔ zsh-autosuggestions already installed"
+else
     git clone https://github.com/zsh-users/zsh-autosuggestions \
         "$ZSH_CUSTOM/plugins/zsh-autosuggestions"
 fi
 
-if [ ! -d "$ZSH_CUSTOM/plugins/zsh-syntax-highlighting" ]; then
+# Install zsh-syntax-highlighting
+if [ -d "$ZSH_CUSTOM/plugins/zsh-syntax-highlighting" ]; then
+    echo "✔ zsh-syntax-highlighting already installed"
+else
     git clone https://github.com/zsh-users/zsh-syntax-highlighting \
         "$ZSH_CUSTOM/plugins/zsh-syntax-highlighting"
 fi
 
-echo "⚙️ Installing .zshrc..."
-curl -fsSL "$REPO/server.zshrc" -o "$HOME/.zshrc"
+# Download zshrc
+echo "⚙️ Installing server.zshrc..."
+curl -fsSL \
+https://raw.githubusercontent.com/amitkys/dotfiles/main/server.zshrc \
+-o "$HOME/.zshrc"
 
-echo "✅ Installation completed!"
-echo ""
-echo "Restart your terminal or run:"
-echo ""
-echo "exec zsh"
+echo
+echo "✅ Setup completed!"
+echo "Run: exec zsh"
