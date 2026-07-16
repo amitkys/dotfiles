@@ -31,5 +31,11 @@ alias ...='cd ../..'
 export EDITOR=vim
 export VISUAL=vim
 
+# Disable autosuggestions
+alias aoff='_zsh_autosuggest_disable'
+
+# Enable autosuggestions
+alias aon='exec zsh'
+
 # Local bin
 export PATH="$HOME/.local/bin:$PATH"
