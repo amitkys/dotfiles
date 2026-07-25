@@ -4,11 +4,29 @@ set -e
 
 echo "🚀 Setting up server..."
 
-# Update package index
-sudo apt update
+########################################
+# Configuration
+########################################
 
-# Install packages only if missing
-PACKAGES=(zsh git curl)
+PACKAGES=(
+  zsh
+  git
+  curl
+)
+
+OH_MY_ZSH_PLUGINS=(
+  git
+  zsh-autosuggestions
+  zsh-syntax-highlighting
+)
+
+DOTFILES_REPO="https://raw.githubusercontent.com/amitkys/dotfiles/main"
+
+########################################
+# Install packages
+########################################
+
+sudo apt update
 
 for pkg in "${PACKAGES[@]}"; do
     if dpkg -s "$pkg" >/dev/null 2>&1; then
@@ -26,11 +44,15 @@ for pkg in "${PACKAGES[@]}"; do
     fi
 done
 
+########################################
 # Install Oh My Zsh
+########################################
+
 if [ -d "$HOME/.oh-my-zsh" ]; then
     echo "✔ Oh My Zsh already installed"
 else
     echo "✨ Installing Oh My Zsh..."
+
     RUNZSH=no CHSH=yes KEEP_ZSHRC=yes \
     sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)"
 
@@ -40,30 +62,88 @@ else
     }
 fi
 
+########################################
+# Install plugins
+########################################
+
 ZSH_CUSTOM="${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}"
 
-# Install zsh-autosuggestions
-if [ -d "$ZSH_CUSTOM/plugins/zsh-autosuggestions" ]; then
-    echo "✔ zsh-autosuggestions already installed"
-else
-    git clone https://github.com/zsh-users/zsh-autosuggestions \
-        "$ZSH_CUSTOM/plugins/zsh-autosuggestions"
+for plugin in "${OH_MY_ZSH_PLUGINS[@]}"; do
+
+    case "$plugin" in
+
+        zsh-autosuggestions)
+            repo="https://github.com/zsh-users/zsh-autosuggestions"
+            ;;
+
+        zsh-syntax-highlighting)
+            repo="https://github.com/zsh-users/zsh-syntax-highlighting"
+            ;;
+
+        *)
+            continue
+            ;;
+
+    esac
+
+    if [ -d "$ZSH_CUSTOM/plugins/$plugin" ]; then
+        echo "✔ $plugin already installed"
+    else
+        echo "📦 Installing $plugin..."
+        git clone "$repo" "$ZSH_CUSTOM/plugins/$plugin"
+    fi
+
+done
+
+########################################
+# Ensure .zshrc exists
+########################################
+
+if [ ! -f "$HOME/.zshrc" ]; then
+    cp "$HOME/.oh-my-zsh/templates/zshrc.zsh-template" "$HOME/.zshrc"
 fi
 
-# Install zsh-syntax-highlighting
-if [ -d "$ZSH_CUSTOM/plugins/zsh-syntax-highlighting" ]; then
-    echo "✔ zsh-syntax-highlighting already installed"
-else
-    git clone https://github.com/zsh-users/zsh-syntax-highlighting \
-        "$ZSH_CUSTOM/plugins/zsh-syntax-highlighting"
-fi
+########################################
+# Configure plugin list
+########################################
 
-# Download zshrc
-echo "⚙️ Installing server.zshrc..."
+PLUGIN_BLOCK="plugins=("
+
+for plugin in "${OH_MY_ZSH_PLUGINS[@]}"; do
+    PLUGIN_BLOCK="${PLUGIN_BLOCK}\n  ${plugin}"
+done
+
+PLUGIN_BLOCK="${PLUGIN_BLOCK}\n)"
+
+perl -0777 -i -pe \
+"s/plugins=\(.*?\)/$PLUGIN_BLOCK/s" \
+"$HOME/.zshrc"
+
+########################################
+# Install custom config
+########################################
+
+mkdir -p "$HOME/.config/zsh"
+
+echo "⚙️ Installing server.zsh..."
+
 curl -fsSL \
-https://raw.githubusercontent.com/amitkys/dotfiles/main/server.zshrc \
--o "$HOME/.zshrc"
+"$DOTFILES_REPO/server.zsh" \
+-o "$HOME/.config/zsh/server.zsh"
+
+########################################
+# Ensure server.zsh is sourced
+########################################
+
+SOURCE_LINE='[ -f "$HOME/.config/zsh/server.zsh" ] && source "$HOME/.config/zsh/server.zsh"'
+
+grep -qxF "$SOURCE_LINE" "$HOME/.zshrc" || {
+    echo "" >> "$HOME/.zshrc"
+    echo "$SOURCE_LINE" >> "$HOME/.zshrc"
+}
 
 echo
 echo "✅ Setup completed!"
-echo "Run: exec zsh"
+echo
+echo "Run:"
+echo "    exec zsh"
